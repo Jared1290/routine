@@ -73,7 +73,14 @@ Le plus rapide : dans l'app, copie la description, colle-la dans un nouveau racc
 
 ### 4. Le soir
 
-Réglages > Temps d'écran > Temps d'arrêt, de 22h30 à 5h45.
+Réglages de l'iPhone > **Temps d'écran** > **Programme de temps d'écran** (« Temps d'arrêt » sur d'autres versions d'iOS). Une plage ne peut pas passer minuit, il en faut donc deux :
+
+1. Soir : **22:30 à 23:59**.
+2. Nuit : **00:00 à 05:45**.
+
+Dans les deux, sous **Catégories autorisées**, décoche les apps à bloquer. Une app sans sa propre ligne est dans « Tous les autres ». Si tu décoches cette ligne, ajoute d'abord Horloge, Raccourcis et les apps à laisser libres dans **Toujours autorisées**.
+
+Si tu choisis les jours, la plage de la nuit tombe le lendemain : le soir du dimanche va avec la nuit du lundi.
 
 Si tu changes tes jours de cours dans l'app, change-les aussi dans « Garde Routine » : l'app ne peut pas parler à Raccourcis.
 
