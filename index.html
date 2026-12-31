@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Routine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <!-- Le site est public, mais pas besoin qu'il sorte sur Google. -->
+  <meta name="robots" content="noindex">
+
+  <!-- Quand l'app est sur l'écran d'accueil de l'iPhone -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Routine">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icones/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icones/icone-192.png">
+
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-moment="matin">
+
+  <main class="ecran">
+
+    <header>
+      <div class="infos">
+        <h1 id="date"></h1>
+        <p id="info"></p>
+      </div>
+
+      <div class="titre">
+        <div class="moments" role="group" aria-label="Moment de la journée">
+          <button type="button" data-vue="matin">Matin</button>
+          <button type="button" data-vue="soir">Soir</button>
+        </div>
+        <p class="compte" id="compte" aria-live="polite"></p>
+      </div>
+
+      <div class="progression" id="progression" aria-hidden="true"></div>
+
+      <!-- Le choix du soir, une fois fait : on peut encore changer d'avis -->
+      <div class="choix" id="choix" role="group" aria-label="Programme du soir" hidden>
+        <button type="button" data-choix="salle">Salle</button>
+        <button type="button" data-choix="revision">Révision</button>
+      </div>
+    </header>
+
+    <section class="rebours" id="rebours" aria-label="Compte à rebours" hidden>
+      <p class="temps" id="temps"></p>
+      <p class="repere" id="repere"></p>
+    </section>
+
+    <section class="question" id="question" hidden>
+      <h2>Salle ou révision ?</h2>
+      <div class="reponses">
+        <button type="button" data-choix="salle">Salle</button>
+        <button type="button" data-choix="revision">Révision</button>
+      </div>
+    </section>
+
+    <div class="taches" id="taches"></div>
+
+    <!-- La place reste réservée le matin, pour que la liste ne bouge pas quand le bouton arrive -->
+    <div class="pied" id="pied">
+      <a class="debloquer" id="debloquer" href="shortcuts://run-shortcut?name=Routine%20OK" hidden>Débloquer mon téléphone</a>
+    </div>
+
+  </main>
+
+  <!-- Modèle d'une ligne de tâche, recopié par app.js -->
+  <template id="modele-tache">
+    <label class="tache">
+      <input type="checkbox">
+      <svg class="coche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5 10 17l8.5-10"/></svg>
+      <span class="texte"><span class="nom"></span><span class="detail"></span></span>
+    </label>
+  </template>
+
+</body>
+</html>
