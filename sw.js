@@ -2,7 +2,7 @@
 //
 // À CHAQUE MODIFICATION de l'app, augmente ce numéro avant d'envoyer sur GitHub.
 // Sans ça, l'iPhone garde l'ancienne version.
-const VERSION = 1;
+const VERSION = 2;
 
 const CACHE = 'routine-v' + VERSION;
 

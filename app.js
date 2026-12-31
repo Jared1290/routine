@@ -147,11 +147,13 @@ function estCours(date) {
   return reglages().joursCours.includes(jour);
 }
 
-function lendemain(date) {
+// decaler("2027-01-04", -1) donne "2027-01-03"
+function decaler(date, jours) {
   const d = instant(date, '12:00');
-  d.setDate(d.getDate() + 1);
+  d.setDate(d.getDate() + jours);
   return texteDate(d);
 }
+const lendemain = date => decaler(date, 1);
 
 
 /* ==================================================================
@@ -239,6 +241,7 @@ function afficher() {
   afficherProgression(taches.length, faites);
   afficherRebours(jour);
   afficherTaches(taches);
+  if (page === 'suivi') afficherSuivi();
 }
 
 function infoDuJour(jour) {
@@ -322,8 +325,354 @@ function marquer(selecteur, estActif) {
 
 
 /* ==================================================================
-   6. DÉMARRAGE
+   6. LE SUIVI
+   Rien n'est stocké : tout est recalculé depuis donnees.jours.
    ================================================================== */
+
+// 'complet', 'partiel', 'rate', 'pause', ou null si le jour ne compte pas (encore)
+function statut(date) {
+  const auj = dateDuJour();
+  if (donnees.pauses.some(p => date >= p.du && date <= p.au)) return 'pause';
+  if (!donnees.debut || date < donnees.debut || date > auj) return null;
+
+  const jour = date === auj ? jourDe(date) : donnees.jours[date];
+  const taches = jour ? [...jour.matin, ...jour.soir] : [];
+  if (!taches.some(t => t.fait)) return date === auj ? null : 'rate';   // aujourd'hui n'est pas fini
+
+  const soirChoisi = jour.type !== 'cours' || jour.choix;
+  return soirChoisi && taches.every(t => t.fait) ? 'complet' : 'partiel';
+}
+
+// Un jour raté ne casse rien, deux d'affilée remettent à zéro. Une pause ne change rien.
+function calculerSerie() {
+  let serie = 0, meilleure = 0, rates = 0;
+  if (!donnees.debut) return { serie, meilleure };
+  const auj = dateDuJour();
+  for (let date = donnees.debut; date <= auj; date = lendemain(date)) {
+    const s = statut(date);
+    if (s === 'complet' || s === 'partiel') { serie++; rates = 0; }
+    if (s === 'rate' && ++rates === 2) serie = 0;
+    meilleure = Math.max(meilleure, serie);
+  }
+  return { serie, meilleure };
+}
+
+// Additionne les n des tâches cochées, du lundi au dimanche de cette semaine.
+function bilanSemaine() {
+  const total = { pompes: 0, salle: 0, revision: 0, pages: 0 };
+  const auj = dateDuJour();
+  const lundi = decaler(auj, 1 - (instant(auj, '12:00').getDay() || 7));
+  for (let i = 0; i < 7; i++) {
+    const jour = donnees.jours[decaler(lundi, i)];
+    if (!jour) continue;
+    for (const t of [...jour.matin, ...jour.soir]) if (t.fait && t.quoi in total) total[t.quoi] += t.n;
+  }
+  return total;
+}
+
+let moisVu = null;   // "2027-01", ou null pour le mois en cours
+
+function afficherSuivi() {
+  const { serie, meilleure } = calculerSerie();
+  ecrire('serie', `${serie} ${serie > 1 ? 'jours' : 'jour'}`);
+  ecrire('meilleure', `d'affilée. Record : ${meilleure}`);
+
+  const auj = dateDuJour();
+  const mois = moisVu ?? auj.slice(0, 7);
+  const premier = instant(mois + '-01', '12:00');
+  const nom = premier.toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' });
+  ecrire('mois', nom[0].toUpperCase() + nom.slice(1));
+  $('mois-avant').disabled = mois <= (donnees.debut ?? auj).slice(0, 7);
+  $('mois-apres').disabled = mois >= auj.slice(0, 7);
+
+  const cases = [];
+  for (let date = mois + '-01'; date.startsWith(mois); date = lendemain(date)) {
+    const s = statut(date);
+    const c = document.createElement('span');
+    c.className = 'jour ' + (s ?? '') + (date === auj ? ' aujourdhui' : '');
+    c.textContent = Number(date.slice(8));
+    if (s) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${dateLisible(date)} : ${s === 'rate' ? 'raté' : s}`); }
+    cases.push(c);
+  }
+  cases[0].style.gridColumnStart = premier.getDay() || 7;
+  $('calendrier').replaceChildren(...cases);
+
+  const b = bilanSemaine();
+  const lignes = [['Pompes', b.pompes], ['Salle', b.salle], ['Révisions', b.revision], ['Pages lues', b.pages]];
+  $('bilan').replaceChildren(...lignes.map(([nomLigne, n]) => {
+    const div = document.createElement('div');
+    div.append(element('dt', { textContent: nomLigne }), element('dd', { textContent: n }));
+    return div;
+  }));
+}
+
+function changerMois(sens) {
+  const [annee, mois] = (moisVu ?? dateDuJour().slice(0, 7)).split('-').map(Number);
+  moisVu = texteDate(new Date(annee, mois - 1 + sens, 1)).slice(0, 7);
+  afficherSuivi();
+}
+
+// Raccourci pour créer une balise : element('p', { textContent: 'Salut' })
+function element(balise, proprietes = {}, ...enfants) {
+  const e = Object.assign(document.createElement(balise), proprietes);
+  e.append(...enfants);
+  return e;
+}
+
+
+/* ==================================================================
+   7. LES RÉGLAGES
+   ================================================================== */
+
+const NOMS_HEURES = {
+  lever: 'Lever',
+  bascule: 'Passage au soir',
+  rebours: 'Compte à rebours dès',
+  lit: 'Au lit',
+  dodo: 'Dodo',
+  finJournee: 'Nouvelle journée à'
+};
+const NOMS_LISTES = {
+  matin: 'Matin', salle: 'Soir salle', revision: 'Soir révision',
+  legerMatin: 'Matin léger', legerSoir: 'Soir léger'
+};
+const NOMS_BILAN = { '': 'Rien', pompes: 'Pompes', salle: 'Salle', revision: 'Révisions', pages: 'Pages' };
+
+let tacheOuverte = null;   // id de la tâche dépliée dans l'éditeur
+
+function changerReglage(nom, valeur) {
+  donnees.reglages[nom] = valeur;
+  apresReglage();
+}
+
+function changerListe(nouvelle) {
+  donnees.listes[$('quelle-liste').value] = nouvelle;
+  apresReglage();
+}
+
+// Si la journée est déjà commencée, elle suit le changement.
+function apresReglage() {
+  const auj = dateDuJour();
+  if (donnees.jours[auj]) donnees.jours[auj] = jourDe(auj);
+  sauver();
+  afficher();
+}
+
+function afficherReglages() {
+  $('jours').replaceChildren(...['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'].map((nom, i) => {
+    const bouton = element('button', { type: 'button', textContent: nom });
+    bouton.setAttribute('aria-pressed', reglages().joursCours.includes(i + 1));
+    bouton.addEventListener('click', () => {
+      const avant = reglages().joursCours;
+      const apres = avant.includes(i + 1) ? avant.filter(j => j !== i + 1) : [...avant, i + 1].sort();
+      changerReglage('joursCours', apres);
+      bouton.setAttribute('aria-pressed', apres.includes(i + 1));
+    });
+    return bouton;
+  }));
+
+  $('heures').replaceChildren(...Object.entries(NOMS_HEURES).map(([cle, nom]) => {
+    const champ = element('input', { type: 'time', value: reglages()[cle] });
+    champ.addEventListener('change', () => {
+      const essai = { ...reglages(), [cle]: champ.value };
+      if (!champ.value || essai.bascule <= essai.finJournee) {
+        if (champ.value) alert('Le passage au soir doit venir après la nouvelle journée.');
+        champ.value = reglages()[cle];
+        return;
+      }
+      changerReglage(cle, champ.value);
+    });
+    return element('label', { className: 'champ' }, nom, champ);
+  }));
+
+  afficherEditeur();
+  afficherVersion();
+}
+
+function afficherEditeur() {
+  const taches = structuredClone(liste($('quelle-liste').value));
+
+  $('editeur').replaceChildren(...taches.map((tache, i) => {
+    const ouverte = tache.id === tacheOuverte;
+    const titre = element('button', { type: 'button', className: 'ouvrir', textContent: tache.nom });
+    titre.setAttribute('aria-expanded', ouverte);
+    titre.addEventListener('click', () => { tacheOuverte = ouverte ? null : tache.id; afficherEditeur(); });
+
+    const fleche = (signe, sens, texte) => {
+      const b = element('button', { type: 'button', className: 'bouger', textContent: signe, disabled: !taches[i + sens] });
+      b.setAttribute('aria-label', `${texte} ${tache.nom}`);
+      b.addEventListener('click', () => {
+        [taches[i], taches[i + sens]] = [taches[i + sens], taches[i]];
+        changerListe(taches);
+        afficherEditeur();
+      });
+      return b;
+    };
+
+    const bloc = element('div', { className: 'edition' },
+      element('div', {}, titre, fleche('↑', -1, 'Monter'), fleche('↓', 1, 'Descendre')));
+    if (ouverte) bloc.append(creerFiche(tache, taches, titre));
+    return bloc;
+  }));
+}
+
+function creerFiche(tache, taches, titre) {
+  const nom = element('input', { type: 'text', className: 'nom-tache', value: tache.nom, maxLength: 60 });
+  nom.setAttribute('aria-label', 'Nom de la tâche');
+  nom.addEventListener('change', () => {
+    nom.value = nom.value.trim() || tache.nom;
+    tache.nom = titre.textContent = nom.value;
+    changerListe(taches);
+  });
+
+  const quoi = element('select', {}, ...Object.entries(NOMS_BILAN).map(([value, textContent]) => element('option', { value, textContent })));
+  quoi.value = tache.quoi ?? '';
+  const n = element('input', { type: 'number', min: 1, max: 999, inputMode: 'numeric', value: tache.n ?? 1 });
+  const ligneN = element('label', { className: 'champ', hidden: !tache.quoi }, 'Combien', n);
+  const changerBilan = () => {
+    n.value = Math.min(999, Math.max(1, Math.round(n.value) || 1));
+    ligneN.hidden = !quoi.value;
+    if (quoi.value) { tache.quoi = quoi.value; tache.n = Number(n.value); }
+    else { delete tache.quoi; delete tache.n; }
+    changerListe(taches);
+  };
+  quoi.addEventListener('change', changerBilan);
+  n.addEventListener('change', changerBilan);
+
+  const veille = element('input', { type: 'checkbox', checked: Boolean(tache.siCoursDemain) });
+  veille.addEventListener('change', () => {
+    if (veille.checked) tache.siCoursDemain = true; else delete tache.siCoursDemain;
+    changerListe(taches);
+  });
+
+  const supprimer = element('button', { type: 'button', className: 'supprimer', textContent: 'Supprimer' });
+  supprimer.addEventListener('click', () => {
+    if (!confirm(`Supprimer « ${tache.nom} » ? Les jours passés ne changent pas.`)) return;
+    changerListe(taches.filter(t => t !== tache));
+    afficherEditeur();
+  });
+
+  return element('div', { className: 'fiche' }, nom,
+    element('label', { className: 'champ' }, 'Compte dans le bilan', quoi), ligneN,
+    element('label', { className: 'champ' }, 'Seulement la veille d\'un cours', veille),
+    supprimer);
+}
+
+function ajouterTache() {
+  const tache = { id: 't' + Date.now().toString(36), nom: 'Nouvelle tâche' };
+  tacheOuverte = tache.id;
+  changerListe([...liste($('quelle-liste').value), tache]);
+  afficherEditeur();
+  $('editeur').querySelector('.nom-tache').select();
+}
+
+async function afficherVersion() {
+  const noms = await window.caches?.keys() ?? [];
+  const cache = noms.find(nom => nom.startsWith('routine-v'));
+  ecrire('version', cache ? 'Version ' + cache.slice('routine-v'.length) : '');
+}
+
+async function exporter() {
+  const nom = `routine-${texteDate(maintenant())}.json`;
+  const fichier = new File([JSON.stringify(donnees, null, 2)], nom, { type: 'application/json' });
+  // Sur l'iPhone : la feuille de partage, avec « Enregistrer dans Fichiers ».
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier] }); return; }
+    catch (erreur) { if (erreur.name === 'AbortError') return; }   // tu as fermé la feuille
+  }
+  const lien = element('a', { href: URL.createObjectURL(fichier), download: nom });
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+}
+
+async function importer(fichier) {
+  let nouvelles;
+  try { nouvelles = JSON.parse(await fichier.text()); } catch { /* refusé juste après */ }
+  if (!donneesValides(nouvelles)) {
+    alert('Ce fichier ne vient pas de Routine, ou il est abîmé. Rien n\'a changé.');
+    return;
+  }
+  const nb = Object.keys(nouvelles.jours).length;
+  if (!confirm(`Remplacer tes données actuelles par ce fichier (${nb} jours) ?`)) return;
+  donnees = nouvelles;
+  sauver();
+  tacheOuverte = moisVu = null;
+  afficher();
+  afficherReglages();
+  alert('C\'est importé.');
+}
+
+// Un fichier bancal pourrait empêcher l'app de démarrer : on vérifie avant de remplacer.
+function donneesValides(d) {
+  const objet = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+  const date = t => /^\d{4}-\d\d-\d\d$/.test(t);
+  const taches = l => Array.isArray(l) && l.every(t => objet(t) && typeof t.id === 'string' && typeof t.nom === 'string'
+    && (t.quoi === undefined || Number.isFinite(t.n)));
+  return objet(d) && d.v === VERSION_DONNEES
+    && (d.debut === null || date(d.debut))
+    && objet(d.reglages) && Object.entries(d.reglages).every(([cle, v]) => cle === 'joursCours'
+      ? Array.isArray(v) && v.every(j => j >= 1 && j <= 7)
+      : /^\d\d:\d\d$/.test(v))
+    && objet(d.listes) && Object.values(d.listes).every(taches)
+    && objet(d.jours) && Object.entries(d.jours).every(([cle, j]) => date(cle) && objet(j) && taches(j.matin) && taches(j.soir)
+      && [null, 'salle', 'revision'].includes(j.choix))
+    && Array.isArray(d.pauses) && d.pauses.every(p => objet(p) && date(p.du) && date(p.au));
+}
+
+const DESCRIPTION_GARDE = `Formate la date actuelle avec le format personnalisé EEEE. Si le texte « lundi mardi mercredi jeudi » contient ce jour, alors : formate la date actuelle avec le format personnalisé yyyy-MM-dd, puis lis le fichier routine.txt dans iCloud Drive, dossier Shortcuts, sans erreur si le fichier n'existe pas. Si le contenu du fichier contient la date du jour, ne fais rien. Sinon, affiche la notification « Routine d'abord », puis va à l'écran d'accueil. Les autres jours, ne fais rien.`;
+
+async function copierDescription() {
+  try {
+    await navigator.clipboard.writeText(DESCRIPTION_GARDE);
+    $('copier').textContent = 'Copié';
+    setTimeout(() => { $('copier').textContent = 'Copier la description'; }, 2000);
+  } catch {
+    prompt('Copie ce texte :', DESCRIPTION_GARDE);
+  }
+}
+
+
+/* ==================================================================
+   8. PASSER D'UN ÉCRAN À L'AUTRE
+   ================================================================== */
+
+let page = 'aujourdhui';
+let miseAJourPrete = false;
+
+function aller(nouvelle) {
+  if (miseAJourPrete) return location.reload();
+  page = nouvelle;
+  document.querySelectorAll('[data-page]').forEach(p => { p.hidden = p.dataset.page !== page; });
+  const onglet = page === 'blocage' ? 'reglages' : page;
+  marquer('.onglets button', bouton => bouton.dataset.aller === onglet);
+  moisVu = null;
+  if (page === 'reglages') afficherReglages();
+  afficher();
+  scrollTo(0, 0);
+}
+
+
+/* ==================================================================
+   9. DÉMARRAGE
+   ================================================================== */
+
+document.querySelectorAll('[data-aller]').forEach(bouton => {
+  bouton.addEventListener('click', () => aller(bouton.dataset.aller));
+});
+$('mois-avant').addEventListener('click', () => changerMois(-1));
+$('mois-apres').addEventListener('click', () => changerMois(1));
+
+$('quelle-liste').append(...Object.entries(NOMS_LISTES).map(([value, textContent]) => element('option', { value, textContent })));
+$('quelle-liste').addEventListener('change', () => { tacheOuverte = null; afficherEditeur(); });
+$('ajouter').addEventListener('click', ajouterTache);
+$('exporter').addEventListener('click', exporter);
+$('importer').addEventListener('click', () => $('fichier').click());
+$('fichier').addEventListener('change', async e => {
+  const [fichier] = e.target.files;
+  if (fichier) await importer(fichier);
+  e.target.value = '';   // pour pouvoir reprendre le même fichier
+});
+$('copier').addEventListener('click', copierDescription);
 
 document.querySelectorAll('[data-vue]').forEach(bouton => {
   bouton.addEventListener('click', () => { vueChoisie = bouton.dataset.vue; afficher(); });
@@ -333,10 +682,13 @@ document.querySelectorAll('[data-choix]').forEach(bouton => {
 });
 
 // iOS garde l'app en mémoire : quand tu reviens dessus, on se remet sur le bon moment.
+// Après plus d'une minute, on revient aussi sur Aujourd'hui.
+let cacheeDepuis = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { cacheeDepuis = Date.now(); return; }
   vueChoisie = null;
-  afficher();
+  if (page !== 'blocage' && Date.now() - cacheeDepuis > 60000) aller('aujourdhui');
+  else afficher();
 });
 
 // Et si elle reste ouverte, on suit l'horloge.
@@ -347,6 +699,7 @@ function suivreHorloge() {
   derniereMinute = minute;
   afficher();
 }
+aller('aujourdhui');
 suivreHorloge();
 setInterval(suivreHorloge, 1000);
 
@@ -364,7 +717,10 @@ if ('serviceWorker' in navigator) {
   }).catch(erreur => console.warn('Mode hors ligne indisponible :', erreur));
 
   // Une nouvelle version vient de s'installer : on recharge pour l'afficher.
+  // Pas pendant que tu es dans les réglages : ça attend que tu changes d'écran.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (dejaInstallee) location.reload();
+    if (!dejaInstallee) return;
+    if (page === 'aujourdhui') location.reload();
+    else miseAJourPrete = true;
   });
 }

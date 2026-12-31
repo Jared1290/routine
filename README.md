@@ -34,31 +34,44 @@ Pour voir l'app à une autre heure, ajoute `?heure=` à l'adresse sur ton PC :
 
 L'app installée et Safari n'ont pas les mêmes données : coche toujours depuis l'icône.
 
-## Raccourci « Routine OK »
+## Sauvegarder mes données
 
-C'est lui que lance le bouton « Débloquer mon téléphone ». Il écrit la date du jour dans un fichier.
+Réglages > Exporter. Pour les remettre : Réglages > Importer. L'import remplace tout.
 
-Dans l'app Raccourcis, crée un raccourci nommé exactement **Routine OK**, avec trois actions :
+## Installer le blocage
 
-1. **Formater la date**
-   - Date : la date actuelle
-   - Format : **Personnalisé**
-   - **Formater la chaîne** : `yyyy-MM-dd` (respecte les majuscules)
-2. **Enregistrer le fichier**
-   - Ce qu'on enregistre : la date de l'étape 1
-   - Où : iCloud Drive, dossier de Raccourcis, sous le nom `routine.txt`
-   - Désactive l'option qui demande où enregistrer
-   - Active l'option qui écrase le fichier s'il existe
-3. **Une action qui affiche un message** (notification ou alerte)
-   - Texte : `C'est bon, téléphone débloqué`
+**C'est un frein, pas un coffre-fort.** Tu peux le contourner en désactivant l'automatisation ou en lançant « Routine OK » à la main.
 
-Lance-le une fois à la main et accepte les autorisations. Puis vérifie dans l'app Fichiers que `routine.txt` contient la date du jour.
+Le même guide est dans l'app : Réglages > Installer le blocage. Les noms marqués * ne sont pas vérifiés : cherche le plus proche dans Raccourcis.
 
-### Ce qui est vérifié ou pas
+### 1. Raccourci « Routine OK »
 
-- Trouvés dans le guide d'Apple : « Formater la date », « Personnalisé », « Formater la chaîne » et l'adresse `shortcuts://run-shortcut?name=…`.
-- « Enregistrer le fichier » vient d'une ancienne version du guide. Le nom a pu changer.
-- Pas trouvés : le nom exact des deux options d'enregistrement et de l'action qui affiche un message. Je les décris au lieu d'inventer.
-- Le dossier peut s'appeler « Shortcuts » ou « Raccourcis » selon l'endroit où tu le regardes.
+Le nom doit être exactement celui-là : c'est lui que lance le bouton « Débloquer mon téléphone ».
 
-Le reste du blocage (« Garde Routine », l'automatisation, le temps d'arrêt) viendra une fois ce bouton testé.
+1. **Formater la date** : Date actuelle, format Personnalisé, `yyyy-MM-dd`.
+2. **Enregistrer** dans iCloud Drive, dossier Shortcuts, sous le nom `routine.txt`. Sans demander où*, en écrasant l'ancien*.
+3. **Afficher la notification** : « C'est bon, téléphone débloqué ».
+
+### 2. Raccourci « Garde Routine »
+
+1. **Formater la date** : Date actuelle, format Personnalisé, `EEEE` (donne « lundi »).
+2. **Si*** le texte `lundi mardi mercredi jeudi` contient ce jour, faire les étapes 3 à 6. Les autres jours, rien.
+3. **Formater la date** : Date actuelle, format Personnalisé, `yyyy-MM-dd`.
+4. **Obtenir le fichier*** `routine.txt` dans Shortcuts, sans erreur s'il est introuvable*.
+5. **Si*** le fichier contient la date du jour : rien, l'app s'ouvre.
+6. **Sinon*** : **Afficher la notification** « Routine d'abord », puis l'action qui ramène à l'**écran d'accueil***.
+
+### 3. L'automatisation
+
+1. Raccourcis, onglet **Automatisation**, nouvelle automatisation.
+2. Déclencheur **App** : TikTok, Instagram, YouTube, Snapchat. **Est ouvert** seulement.
+3. Exécution immédiate*, sans confirmation.
+4. Lancer **Garde Routine**.
+
+À laisser libre : Téléphone, Messages, Horloge, CFF, Plans, banque.
+
+### 4. Le soir
+
+Réglages > Temps d'écran > Temps d'arrêt, de 22h30 à 5h45.
+
+Si tu changes tes jours de cours dans l'app, change-les aussi dans « Garde Routine » : l'app ne peut pas parler à Raccourcis.

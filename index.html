@@ -22,7 +22,8 @@
 </head>
 <body data-moment="matin">
 
-  <main class="ecran">
+  <!-- ============================================ Aujourd'hui -->
+  <main class="page ecran" data-page="aujourdhui">
 
     <header>
       <div class="infos">
@@ -68,6 +69,110 @@
     </div>
 
   </main>
+
+  <!-- ============================================ Suivi -->
+  <main class="page" data-page="suivi" hidden>
+    <h1 class="grand">Suivi</h1>
+
+    <div class="serie">
+      <p class="temps" id="serie"></p>
+      <p class="repere" id="meilleure"></p>
+    </div>
+
+    <div class="mois">
+      <button type="button" id="mois-avant" aria-label="Mois précédent">‹</button>
+      <h2 id="mois" aria-live="polite"></h2>
+      <button type="button" id="mois-apres" aria-label="Mois suivant">›</button>
+    </div>
+    <div class="calendrier semaine" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="calendrier" id="calendrier"></div>
+    <div class="legende" aria-hidden="true">
+      <span><i class="jour complet"></i>Complet</span>
+      <span><i class="jour partiel"></i>Partiel</span>
+      <span><i class="jour rate"></i>Raté</span>
+      <span><i class="jour pause"></i>Pause</span>
+    </div>
+
+    <h2 class="section">Cette semaine</h2>
+    <dl class="bilan" id="bilan"></dl>
+  </main>
+
+  <!-- ============================================ Réglages -->
+  <main class="page" data-page="reglages" hidden>
+    <h1 class="grand">Réglages</h1>
+
+    <h2 class="section">Jours de cours</h2>
+    <div class="jours" id="jours"></div>
+    <p class="note">À changer aussi dans le raccourci « Garde Routine ».</p>
+
+    <h2 class="section">Heures</h2>
+    <div id="heures"></div>
+
+    <h2 class="section">Tâches</h2>
+    <label class="champ">Liste <select id="quelle-liste"></select></label>
+    <div id="editeur"></div>
+    <button type="button" class="bouton" id="ajouter">Ajouter une tâche</button>
+
+    <h2 class="section">Blocage des apps</h2>
+    <button type="button" class="bouton" data-aller="blocage">Installer le blocage</button>
+
+    <h2 class="section">Mes données</h2>
+    <button type="button" class="bouton" id="exporter">Exporter</button>
+    <button type="button" class="bouton" id="importer">Importer</button>
+    <input type="file" id="fichier" accept=".json,application/json" hidden>
+    <p class="note">Exporte de temps en temps : tout est sur ce téléphone, sans copie ailleurs.</p>
+    <p class="note" id="version"></p>
+  </main>
+
+  <!-- ============================================ Installer le blocage -->
+  <main class="page guide" data-page="blocage" hidden>
+    <button type="button" class="retour" data-aller="reglages">‹ Réglages</button>
+    <h1 class="grand">Installer le blocage</h1>
+    <p class="note">C'est un frein, pas un coffre-fort. Tu peux le contourner en désactivant l'automatisation ou en lançant « Routine OK » à la main. L'idée, c'est juste de t'arrêter une seconde.</p>
+    <p class="note">Les noms marqués d'un astérisque * ne sont pas vérifiés : cherche le plus proche dans Raccourcis.</p>
+
+    <h2>1. Raccourci « Routine OK »</h2>
+    <p>Il note que la routine est faite.</p>
+    <ol>
+      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
+      <li><b>Enregistrer</b> dans iCloud Drive, dossier Shortcuts, sous le nom <code>routine.txt</code>. Sans demander où*, en écrasant l'ancien*.</li>
+      <li><b>Afficher la notification</b> : « C'est bon, téléphone débloqué ».</li>
+    </ol>
+
+    <h2>2. Raccourci « Garde Routine »</h2>
+    <p>Il décide si l'app a le droit de s'ouvrir.</p>
+    <ol>
+      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>EEEE</code>. Ça donne le jour, par exemple « lundi ».</li>
+      <li><b>Si*</b> le texte <code>lundi mardi mercredi jeudi</code> contient ce jour. Le reste va à l'intérieur : les autres jours, il ne se passe rien.</li>
+      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
+      <li><b>Obtenir le fichier*</b> <code>routine.txt</code> dans Shortcuts. Désactive l'erreur si le fichier est introuvable*.</li>
+      <li><b>Si*</b> le fichier contient la date du jour : ne mets rien, l'app s'ouvre.</li>
+      <li><b>Sinon*</b> : <b>Afficher la notification</b> « Routine d'abord », puis l'action qui ramène à l'<b>écran d'accueil*</b>.</li>
+    </ol>
+    <p>Plus rapide : si ton iPhone propose de décrire le raccourci, colle ce texte, puis compare avec les étapes.</p>
+    <button type="button" class="bouton" id="copier">Copier la description</button>
+
+    <h2>3. L'automatisation</h2>
+    <ol>
+      <li>Dans Raccourcis, onglet <b>Automatisation</b>, crée-en une nouvelle.</li>
+      <li>Déclencheur <b>App</b> : TikTok, Instagram, YouTube et Snapchat. Coche <b>Est ouvert</b> seulement. Si tu ne peux en choisir qu'une, fais une automatisation par app.</li>
+      <li>Choisis l'exécution immédiate*, sans confirmation.</li>
+      <li>Fais-lui lancer <b>Garde Routine</b>.</li>
+    </ol>
+    <p>À laisser libre : Téléphone, Messages, Horloge, CFF, Plans, banque.</p>
+
+    <h2>4. Le soir</h2>
+    <p>Réglages &gt; Temps d'écran &gt; Temps d'arrêt, de 22h30 à 5h45. Vérifie que les apps à laisser libres sont dans celles toujours autorisées.</p>
+
+    <h2>Si tu changes tes jours de cours</h2>
+    <p>L'app ne peut pas parler à Raccourcis. Change aussi la liste des jours dans « Garde Routine ».</p>
+  </main>
+
+  <nav class="onglets" aria-label="Écrans">
+    <button type="button" data-aller="aujourdhui">Aujourd'hui</button>
+    <button type="button" data-aller="suivi">Suivi</button>
+    <button type="button" data-aller="reglages">Réglages</button>
+  </nav>
 
   <!-- Modèle d'une ligne de tâche, recopié par app.js -->
   <template id="modele-tache">
