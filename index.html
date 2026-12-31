@@ -46,7 +46,22 @@
         <button type="button" data-choix="salle">Salle</button>
         <button type="button" data-choix="revision">Révision</button>
       </div>
+
+      <p class="message" id="message" hidden></p>
+      <div class="outils">
+        <button type="button" id="lancer">Lancer la routine</button>
+        <button type="button" id="survie">Mode survie</button>
+      </div>
     </header>
+
+    <!-- Après deux semaines sans jour raté -->
+    <section class="proposition" id="proposition" hidden>
+      <p id="proposition-texte"></p>
+      <div class="outils">
+        <button type="button" id="pompes-oui">Oui, +2</button>
+        <button type="button" id="pompes-non">Non, ça ira</button>
+      </div>
+    </section>
 
     <section class="rebours" id="rebours" aria-label="Compte à rebours" hidden>
       <p class="temps" id="temps"></p>
@@ -62,6 +77,10 @@
     </section>
 
     <div class="taches" id="taches"></div>
+
+    <div class="bien" id="bien" hidden>
+      <input type="text" id="mot" maxlength="140" enterkeyhint="done" autocomplete="off" placeholder="Un truc bien aujourd'hui" aria-label="Un truc bien aujourd'hui, facultatif">
+    </div>
 
     <!-- La place reste réservée le matin, pour que la liste ne bouge pas quand le bouton arrive -->
     <div class="pied" id="pied">
@@ -95,6 +114,9 @@
 
     <h2 class="section">Cette semaine</h2>
     <dl class="bilan" id="bilan"></dl>
+
+    <h2 class="section" id="titre-mots" hidden>Les trucs bien</h2>
+    <div id="mots"></div>
   </main>
 
   <!-- ============================================ Réglages -->
@@ -113,6 +135,13 @@
     <div id="editeur"></div>
     <button type="button" class="bouton" id="ajouter">Ajouter une tâche</button>
 
+    <h2 class="section">Pause</h2>
+    <p class="note">Vacances ou maladie : ta série est gelée. Le blocage tourne encore les jours de cours, mais « Débloquer » reste affiché : une fois par jour suffit.</p>
+    <div id="pauses"></div>
+    <label class="champ">Du <input type="date" id="pause-du"></label>
+    <label class="champ">Au <input type="date" id="pause-au"></label>
+    <button type="button" class="bouton" id="ajouter-pause">Ajouter la pause</button>
+
     <h2 class="section">Blocage des apps</h2>
     <button type="button" class="bouton" data-aller="blocage">Installer le blocage</button>
 
@@ -129,36 +158,35 @@
     <button type="button" class="retour" data-aller="reglages">‹ Réglages</button>
     <h1 class="grand">Installer le blocage</h1>
     <p class="note">C'est un frein, pas un coffre-fort. Tu peux le contourner en désactivant l'automatisation ou en lançant « Routine OK » à la main. L'idée, c'est juste de t'arrêter une seconde.</p>
-    <p class="note">Les noms marqués d'un astérisque * ne sont pas vérifiés : cherche le plus proche dans Raccourcis.</p>
+    <p class="note">Les options marquées d'un astérisque * n'ont pas de nom vérifié : cherche le plus proche dans Raccourcis.</p>
 
     <h2>1. Raccourci « Routine OK »</h2>
     <p>Il note que la routine est faite.</p>
     <ol>
-      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
-      <li><b>Enregistrer</b> dans iCloud Drive, dossier Shortcuts, sous le nom <code>routine.txt</code>. Sans demander où*, en écrasant l'ancien*.</li>
+      <li><b>Formater</b> la <b>Date actuelle</b>, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
+      <li><b>Enregistrer</b> dans Shortcuts, sous le nom <code>routine.txt</code>. Sans demander où*, en écrasant l'ancien*.</li>
       <li><b>Afficher la notification</b> : « C'est bon, téléphone débloqué ».</li>
     </ol>
 
     <h2>2. Raccourci « Garde Routine »</h2>
-    <p>Il décide si l'app a le droit de s'ouvrir.</p>
+    <p>Le plus rapide : crée un raccourci, colle ce texte dans le champ de description, puis touche Modifier et compare.</p>
+    <button type="button" class="bouton" data-copier="garde">Copier la description</button>
     <ol>
-      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>EEEE</code>. Ça donne le jour, par exemple « lundi ».</li>
-      <li><b>Si*</b> le texte <code>lundi mardi mercredi jeudi</code> contient ce jour. Le reste va à l'intérieur : les autres jours, il ne se passe rien.</li>
-      <li><b>Formater la date</b> : Date actuelle, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
-      <li><b>Obtenir le fichier*</b> <code>routine.txt</code> dans Shortcuts. Désactive l'erreur si le fichier est introuvable*.</li>
-      <li><b>Si*</b> le fichier contient la date du jour : ne mets rien, l'app s'ouvre.</li>
-      <li><b>Sinon*</b> : <b>Afficher la notification</b> « Routine d'abord », puis l'action qui ramène à l'<b>écran d'accueil*</b>.</li>
+      <li><b>Formater</b> la date actuelle, format Personnalisé, <code>EEEE</code>. Ça donne le jour, par exemple « lundi ».</li>
+      <li><b>Si</b> le texte <code>lundi mardi mercredi jeudi</code> <b>contient</b> la date formatée. Tout le reste va à l'intérieur.</li>
+      <li><b>Formater</b> la date actuelle, format Personnalisé, <code>yyyy-MM-dd</code>.</li>
+      <li><b>Récupérer le fichier depuis</b> Shortcuts <b>au chemin</b> <code>routine.txt</code>. Désactive l'erreur si le fichier est introuvable*.</li>
+      <li><b>Si</b> le fichier <b>possède n'importe quelle valeur</b> : <b>Obtenir le texte de</b> Fichier, puis <b>Si</b> ce texte contient la date du jour, rien. L'app s'ouvre.</li>
+      <li>Dans les deux <b>Sinon</b> : <b>Afficher la notification</b> « Routine d'abord », puis <b>Accéder à l'écran d'accueil</b>.</li>
     </ol>
-    <p>Plus rapide : si ton iPhone propose de décrire le raccourci, colle ce texte, puis compare avec les étapes.</p>
-    <button type="button" class="bouton" id="copier">Copier la description</button>
 
     <h2>3. L'automatisation</h2>
     <ol>
-      <li>Dans Raccourcis, onglet <b>Automatisation</b>, crée-en une nouvelle.</li>
-      <li>Déclencheur <b>App</b> : TikTok, Instagram, YouTube et Snapchat. Coche <b>Est ouvert</b> seulement. Si tu ne peux en choisir qu'une, fais une automatisation par app.</li>
-      <li>Choisis l'exécution immédiate*, sans confirmation.</li>
-      <li>Fais-lui lancer <b>Garde Routine</b>.</li>
+      <li>Dans Raccourcis, <b>Automatisation</b>, touche <b>+</b>.</li>
+      <li>Si tu vois un champ pour décrire, colle ce texte. Sinon, choisis le déclencheur <b>App</b>, « Est ouvert » seulement.</li>
+      <li>Vérifie qu'elle se lance sans confirmation*.</li>
     </ol>
+    <button type="button" class="bouton" data-copier="auto">Copier la description</button>
     <p>À laisser libre : Téléphone, Messages, Horloge, CFF, Plans, banque.</p>
 
     <h2>4. Le soir</h2>
@@ -166,6 +194,27 @@
 
     <h2>Si tu changes tes jours de cours</h2>
     <p>L'app ne peut pas parler à Raccourcis. Change aussi la liste des jours dans « Garde Routine ».</p>
+  </main>
+
+  <!-- ============================================ Mode guidé -->
+  <main class="page guidee" data-page="guide" hidden>
+    <div class="guide-haut">
+      <button type="button" class="retour" data-quitter>‹ Quitter</button>
+      <p id="guide-chrono" role="timer" aria-live="off"></p>
+    </div>
+    <div class="guide-tache" aria-live="polite">
+      <p class="compte" id="guide-compte"></p>
+      <h1 id="guide-nom"></h1>
+      <p class="repere" id="guide-detail"></p>
+    </div>
+    <div id="guide-actions">
+      <button type="button" class="gros" id="guide-fait">Fait</button>
+      <button type="button" class="passer" id="guide-passer">Plus tard</button>
+    </div>
+    <div id="guide-fin" hidden>
+      <a class="debloquer" id="guide-debloquer" href="shortcuts://run-shortcut?name=Routine%20OK" hidden>Débloquer mon téléphone</a>
+      <button type="button" class="passer" data-quitter>Retour</button>
+    </div>
   </main>
 
   <nav class="onglets" aria-label="Écrans">

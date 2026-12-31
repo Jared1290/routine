@@ -42,7 +42,7 @@ Réglages > Exporter. Pour les remettre : Réglages > Importer. L'import remplac
 
 **C'est un frein, pas un coffre-fort.** Tu peux le contourner en désactivant l'automatisation ou en lançant « Routine OK » à la main.
 
-Le même guide est dans l'app : Réglages > Installer le blocage. Les noms marqués * ne sont pas vérifiés : cherche le plus proche dans Raccourcis.
+Le même guide est dans l'app : Réglages > Installer le blocage. Les options marquées * n'ont pas de nom vérifié : cherche le plus proche dans Raccourcis.
 
 ### 1. Raccourci « Routine OK »
 
@@ -54,19 +54,20 @@ Le nom doit être exactement celui-là : c'est lui que lance le bouton « Déblo
 
 ### 2. Raccourci « Garde Routine »
 
-1. **Formater la date** : Date actuelle, format Personnalisé, `EEEE` (donne « lundi »).
-2. **Si*** le texte `lundi mardi mercredi jeudi` contient ce jour, faire les étapes 3 à 6. Les autres jours, rien.
-3. **Formater la date** : Date actuelle, format Personnalisé, `yyyy-MM-dd`.
-4. **Obtenir le fichier*** `routine.txt` dans Shortcuts, sans erreur s'il est introuvable*.
-5. **Si*** le fichier contient la date du jour : rien, l'app s'ouvre.
-6. **Sinon*** : **Afficher la notification** « Routine d'abord », puis l'action qui ramène à l'**écran d'accueil***.
+Le plus rapide : dans l'app, copie la description, colle-la dans un nouveau raccourci, puis compare.
+
+1. **Formater** la date actuelle, format Personnalisé, `EEEE` (donne « lundi »).
+2. **Si** le texte `lundi mardi mercredi jeudi` **contient** la date formatée. Tout le reste va à l'intérieur.
+3. **Formater** la date actuelle, format Personnalisé, `yyyy-MM-dd`.
+4. **Récupérer le fichier depuis** Shortcuts **au chemin** `routine.txt`, sans erreur s'il est introuvable*.
+5. **Si** le fichier **possède n'importe quelle valeur** : **Obtenir le texte de** Fichier, puis **Si** ce texte contient la date du jour, rien. L'app s'ouvre.
+6. Dans les deux **Sinon** : **Afficher la notification** « Routine d'abord », puis **Accéder à l'écran d'accueil**.
 
 ### 3. L'automatisation
 
-1. Raccourcis, onglet **Automatisation**, nouvelle automatisation.
-2. Déclencheur **App** : TikTok, Instagram, YouTube, Snapchat. **Est ouvert** seulement.
-3. Exécution immédiate*, sans confirmation.
-4. Lancer **Garde Routine**.
+1. Raccourcis, **Automatisation**, **+**.
+2. Colle la description copiée dans l'app, ou choisis le déclencheur **App** : TikTok, Instagram, YouTube, Snapchat, « Est ouvert » seulement.
+3. Elle doit lancer **Garde Routine**, sans confirmation*.
 
 À laisser libre : Téléphone, Messages, Horloge, CFF, Plans, banque.
 
@@ -75,3 +76,11 @@ Le nom doit être exactement celui-là : c'est lui que lance le bouton « Déblo
 Réglages > Temps d'écran > Temps d'arrêt, de 22h30 à 5h45.
 
 Si tu changes tes jours de cours dans l'app, change-les aussi dans « Garde Routine » : l'app ne peut pas parler à Raccourcis.
+
+## Les modes
+
+- **Survie** : aérer, 5 pompes, douche, rien le soir. Le jour compte. 2 fois par semaine maximum.
+- **Pause** : Réglages > Pause. Série gelée. « Débloquer » reste affiché.
+- **+2 pompes** : proposé après 14 jours sans raté. Ne change que le matin.
+- **Lancer la routine** : une tâche à la fois, avec chrono.
+- **Les phrases** : dans `MESSAGES`, en haut de `app.js`.

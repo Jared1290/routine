@@ -47,6 +47,41 @@ const LISTES = {
   legerSoir: [
     { id: 'repas', nom: 'Repas : protéine + fibres' },
     { id: 'sac', nom: 'Sac prêt pour demain', siCoursDemain: true }
+  ],
+  survie: [
+    { id: 'aerer', nom: 'Aérer la chambre' },
+    { id: 'pompes', nom: '5 pompes', quoi: 'pompes', n: 5 },
+    { id: 'douche', nom: 'Douche' }
+  ]
+};
+
+const SURVIES_PAR_SEMAINE = 2;
+
+// Une phrase par jour, tirée de la bonne liste. Ajoute les tiennes.
+const MESSAGES = {
+  matinDebut: [
+    "Techniquement, t'es réveillé.",
+    'Un œil ouvert suffit.',
+    'La fenêtre ne va pas s\'ouvrir toute seule.',
+    'Personne ne te regarde. Profite.',
+    'Le lit sera encore là ce soir.'
+  ],
+  matinFini: [
+    'Voilà. Le pire est passé.',
+    'Déjà plus productif que ton réveil.',
+    'Le téléphone peut reprendre sa vie.',
+    'Propre, nourri, aéré. Comme la chambre.'
+  ],
+  soirFini: [
+    'Rideau.',
+    'Plus rien à cocher. Bizarre, hein.',
+    'Demain, on fait semblant que c\'était facile.',
+    'Le sac est plus prêt que toi.'
+  ],
+  survie: [
+    'Mode survie. Respirer compte aussi.',
+    'Version courte. Aucun jury.',
+    'Le minimum, mais fait.'
   ]
 };
 
@@ -69,7 +104,7 @@ function charger() {
     listes: {},       // pareil, le reste vient de LISTES
     jours: {},        // une entrée par jour, par exemple "2027-01-04"
     pauses: [],
-    plus2: null
+    plus2: null       // jour de ta dernière réponse à « +2 pompes ? »
   };
   const texte = localStorage.getItem(CLE);
   if (!texte) return vides;
@@ -142,7 +177,10 @@ function instant(date, heure) {
   return new Date(annee, mois - 1, jour + apresMinuit, h, min);
 }
 
+const enPause = date => donnees.pauses.some(p => date >= p.du && date <= p.au);
+
 function estCours(date) {
+  if (enPause(date)) return false;
   const jour = instant(date, '12:00').getDay() || 7;   // getDay() donne 0 le dimanche
   return reglages().joursCours.includes(jour);
 }
@@ -154,6 +192,7 @@ function decaler(date, jours) {
   return texteDate(d);
 }
 const lendemain = date => decaler(date, 1);
+const lundiDe = date => decaler(date, 1 - (instant(date, '12:00').getDay() || 7));
 
 
 /* ==================================================================
@@ -173,6 +212,12 @@ function jourDe(date) {
   const avant = donnees.jours[date] ?? { choix: null, matin: [], soir: [], mot: '' };
   const cours = estCours(date);
   const listeSoir = cours ? avant.choix : 'legerSoir';
+  if (avant.survie) {
+    // La liste courte, plus ce que tu avais déjà coché. Rien d'autre à faire le soir.
+    const court = copier('survie', date, avant.matin);
+    const enPlus = avant.matin.filter(t => t.fait && !court.some(c => c.id === t.id));
+    return { ...avant, type: cours ? 'cours' : 'leger', matin: [...court, ...enPlus], soir: avant.soir.filter(t => t.fait) };
+  }
   return {
     type: cours ? 'cours' : 'leger',
     choix: avant.choix,
@@ -200,6 +245,47 @@ function choisir(choix) {
   enregistrer(jour);
 }
 
+function survieRestantes(date) {
+  let restantes = SURVIES_PAR_SEMAINE;
+  for (let i = 0; i < 7; i++) {
+    const d = decaler(lundiDe(date), i);
+    if (d !== date && donnees.jours[d]?.survie) restantes--;
+  }
+  return restantes;
+}
+
+function basculerSurvie() {
+  const jour = donnees.jours[ecran.date] ?? jourDe(ecran.date);
+  if (!jour.survie && survieRestantes(ecran.date) <= 0) return;
+  if (jour.survie) delete jour.survie; else jour.survie = true;
+  donnees.jours[ecran.date] = jour;
+  enregistrer(jourDe(ecran.date));
+}
+
+// Deux semaines sans jour raté, depuis ta dernière réponse. Les pauses ne comptent pas.
+function pompesAProposer() {
+  const pompes = liste('matin').find(t => t.quoi === 'pompes');
+  if (!pompes || !donnees.debut) return null;
+  let reussis = 0;
+  for (let date = decaler(dateDuJour(), -1); date >= (donnees.plus2 ?? donnees.debut); date = decaler(date, -1)) {
+    const s = statut(date);
+    if (s === 'rate') return null;
+    if (s !== 'pause' && ++reussis === 14) return pompes.n + 2;
+  }
+  return null;
+}
+
+function repondrePompes(oui) {
+  donnees.plus2 = dateDuJour();
+  if (oui) {
+    for (const nom of ['matin', 'legerMatin']) {
+      donnees.listes[nom] = liste(nom).map(t => t.quoi !== 'pompes' ? t
+        : { ...t, n: t.n + 2, nom: t.nom.replace(new RegExp(`\\b${t.n}\\b`), t.n + 2) });
+    }
+  }
+  apresReglage();
+}
+
 function enregistrer(jour) {
   donnees.jours[ecran.date] = jour;
   sauver();
@@ -224,27 +310,67 @@ function afficher() {
   const taches = jour[ecran.moment];
   const faites = taches.filter(t => t.fait).length;
   const soirDeCours = ecran.moment === 'soir' && jour.type === 'cours';
-  const attendChoix = soirDeCours && !jour.choix;
+  const attendChoix = soirDeCours && !jour.choix && !jour.survie;
+  const pause = enPause(ecran.date);
 
   document.body.dataset.moment = ecran.moment;
   ecrire('date', dateLisible(ecran.date));
   ecrire('info', infoDuJour(jour));
-  ecrire('compte', attendChoix ? '' : `${faites}/${taches.length}`);
+  ecrire('compte', taches.length ? `${faites}/${taches.length}` : '');
   marquer('[data-vue]', bouton => bouton.dataset.vue === ecran.moment);
   marquer('[data-choix]', bouton => bouton.dataset.choix === jour.choix);
 
-  $('choix').hidden = !soirDeCours || attendChoix;
+  $('choix').hidden = !soirDeCours || attendChoix || Boolean(jour.survie);
   $('question').hidden = !attendChoix;
-  $('pied').hidden = ecran.moment !== 'matin';
-  $('debloquer').hidden = !toutFait(jour.matin);
+  $('pied').hidden = ecran.moment !== 'matin' && !pause;
+  $('debloquer').hidden = !toutFait(jour.matin) && !pause;   // en pause, on ne bloque rien
+
+  $('lancer').hidden = attendChoix || !taches.some(t => !t.fait);
+  const restantes = survieRestantes(ecran.date);
+  $('survie').hidden = pause || (!jour.survie && toutFait(taches));
+  $('survie').disabled = !jour.survie && restantes <= 0;
+  ecrire('survie', jour.survie ? 'Quitter la survie' : restantes > 0 ? 'Mode survie' : 'Survie : plus cette semaine');
+
+  const messageDuJour = choisirMessage(jour, taches, faites, pause);
+  ecrire('message', messageDuJour);
+
+  const pompes = ecran.moment === 'matin' && !pause ? pompesAProposer() : null;
+  $('message').hidden = !messageDuJour || Boolean(pompes);   // pas les deux à la fois, ça déborde
+  $('proposition').hidden = !pompes;
+  if (pompes) ecrire('proposition-texte', `Deux semaines sans rater. ${pompes} pompes au lieu de ${pompes - 2} ?`);
+
+  $('bien').hidden = ecran.moment !== 'soir' || attendChoix;
+  if (document.activeElement !== $('mot')) $('mot').value = jour.mot ?? '';
 
   afficherProgression(taches.length, faites);
   afficherRebours(jour);
   afficherTaches(taches);
   if (page === 'suivi') afficherSuivi();
+  if (page === 'guide') afficherGuide();
+}
+
+function choisirMessage(jour, taches, faites, pause) {
+  if (pause) return 'En pause. Ta série t\'attend, rien n\'est obligatoire.';
+  if (ecran.moment === 'soir' && jour.survie && !taches.length) return 'Rien de prévu ce soir. Dors.';
+  const matin = ecran.moment === 'matin';
+  const fini = toutFait(taches);
+  const liste = fini ? (matin ? 'matinFini' : 'soirFini')
+    : jour.survie ? 'survie'
+    : matin && faites === 0 ? 'matinDebut' : null;
+  if (!liste) return '';
+  const numero = Math.round(instant(ecran.date, '12:00') / 86400000);   // change chaque jour
+  return MESSAGES[liste][numero % MESSAGES[liste].length];
+}
+
+function noterBien(texte) {
+  const jour = jourDe(ecran.date);
+  jour.mot = texte;
+  donnees.jours[ecran.date] = jour;
+  sauver();
 }
 
 function infoDuJour(jour) {
+  if (enPause(ecran.date)) return 'Pause';
   const { lever, lit, dodo } = reglages();
   if (ecran.moment === 'soir' && couvreFeu(jour)) return `Lit ${heureLisible(lit)}, dodo ${heureLisible(dodo)}`;
   return jour.type === 'cours' ? 'Lever ' + heureLisible(lever) : 'Routine légère';
@@ -332,14 +458,14 @@ function marquer(selecteur, estActif) {
 // 'complet', 'partiel', 'rate', 'pause', ou null si le jour ne compte pas (encore)
 function statut(date) {
   const auj = dateDuJour();
-  if (donnees.pauses.some(p => date >= p.du && date <= p.au)) return 'pause';
+  if (enPause(date)) return 'pause';
   if (!donnees.debut || date < donnees.debut || date > auj) return null;
 
   const jour = date === auj ? jourDe(date) : donnees.jours[date];
   const taches = jour ? [...jour.matin, ...jour.soir] : [];
   if (!taches.some(t => t.fait)) return date === auj ? null : 'rate';   // aujourd'hui n'est pas fini
 
-  const soirChoisi = jour.type !== 'cours' || jour.choix;
+  const soirChoisi = jour.survie || jour.type !== 'cours' || jour.choix;
   return soirChoisi && taches.every(t => t.fait) ? 'complet' : 'partiel';
 }
 
@@ -361,7 +487,7 @@ function calculerSerie() {
 function bilanSemaine() {
   const total = { pompes: 0, salle: 0, revision: 0, pages: 0 };
   const auj = dateDuJour();
-  const lundi = decaler(auj, 1 - (instant(auj, '12:00').getDay() || 7));
+  const lundi = lundiDe(auj);
   for (let i = 0; i < 7; i++) {
     const jour = donnees.jours[decaler(lundi, i)];
     if (!jour) continue;
@@ -404,6 +530,11 @@ function afficherSuivi() {
     div.append(element('dt', { textContent: nomLigne }), element('dd', { textContent: n }));
     return div;
   }));
+
+  const mots = Object.keys(donnees.jours).filter(d => donnees.jours[d].mot?.trim()).sort().reverse().slice(0, 10);
+  $('titre-mots').hidden = !mots.length;
+  $('mots').replaceChildren(...mots.map(d => element('p', { className: 'souvenir' },
+    element('span', { textContent: dateLisible(d) }), donnees.jours[d].mot)));
 }
 
 function changerMois(sens) {
@@ -434,7 +565,7 @@ const NOMS_HEURES = {
 };
 const NOMS_LISTES = {
   matin: 'Matin', salle: 'Soir salle', revision: 'Soir révision',
-  legerMatin: 'Matin léger', legerSoir: 'Soir léger'
+  legerMatin: 'Matin léger', legerSoir: 'Soir léger', survie: 'Mode survie'
 };
 const NOMS_BILAN = { '': 'Rien', pompes: 'Pompes', salle: 'Salle', revision: 'Révisions', pages: 'Pages' };
 
@@ -485,8 +616,31 @@ function afficherReglages() {
     return element('label', { className: 'champ' }, nom, champ);
   }));
 
+  $('pause-du').value = $('pause-au').value = dateDuJour();
+  afficherPauses();
   afficherEditeur();
   afficherVersion();
+}
+
+function afficherPauses() {
+  $('pauses').replaceChildren(...donnees.pauses.map(pause => {
+    const court = d => instant(d, '12:00').toLocaleDateString('fr-CH', { day: 'numeric', month: 'short', year: 'numeric' });
+    const retirer = element('button', { type: 'button', className: 'retirer', textContent: 'Retirer' });
+    retirer.addEventListener('click', () => {
+      donnees.pauses = donnees.pauses.filter(p => p !== pause);
+      apresReglage();
+      afficherPauses();
+    });
+    return element('div', { className: 'champ' }, pause.du === pause.au ? court(pause.du) : `${court(pause.du)} au ${court(pause.au)}`, retirer);
+  }));
+}
+
+function ajouterPause() {
+  const du = $('pause-du').value, au = $('pause-au').value;
+  if (!du || !au || au < du) return alert('La fin doit venir après le début.');
+  donnees.pauses = [...donnees.pauses, { du, au }].sort((a, b) => a.du.localeCompare(b.du));
+  apresReglage();
+  afficherPauses();
 }
 
 function afficherEditeur() {
@@ -568,8 +722,8 @@ function ajouterTache() {
 
 async function afficherVersion() {
   const noms = await window.caches?.keys() ?? [];
-  const cache = noms.find(nom => nom.startsWith('routine-v'));
-  ecrire('version', cache ? 'Version ' + cache.slice('routine-v'.length) : '');
+  const numeros = noms.filter(nom => nom.startsWith('routine-v')).map(nom => Number(nom.slice('routine-v'.length)));
+  ecrire('version', numeros.length ? 'Version ' + Math.max(...numeros) : '');
 }
 
 async function exporter() {
@@ -615,20 +769,92 @@ function donneesValides(d) {
       : /^\d\d:\d\d$/.test(v))
     && objet(d.listes) && Object.values(d.listes).every(taches)
     && objet(d.jours) && Object.entries(d.jours).every(([cle, j]) => date(cle) && objet(j) && taches(j.matin) && taches(j.soir)
-      && [null, 'salle', 'revision'].includes(j.choix))
+      && [null, 'salle', 'revision'].includes(j.choix) && (j.mot === undefined || typeof j.mot === 'string'))
+    && (d.plus2 == null || date(d.plus2))
     && Array.isArray(d.pauses) && d.pauses.every(p => objet(p) && date(p.du) && date(p.au));
 }
 
-const DESCRIPTION_GARDE = `Formate la date actuelle avec le format personnalisé EEEE. Si le texte « lundi mardi mercredi jeudi » contient ce jour, alors : formate la date actuelle avec le format personnalisé yyyy-MM-dd, puis lis le fichier routine.txt dans iCloud Drive, dossier Shortcuts, sans erreur si le fichier n'existe pas. Si le contenu du fichier contient la date du jour, ne fais rien. Sinon, affiche la notification « Routine d'abord », puis va à l'écran d'accueil. Les autres jours, ne fais rien.`;
+const DESCRIPTIONS = {
+  auto: "Quand j'ouvre TikTok, Instagram, YouTube ou Snapchat, exécute immédiatement le raccourci Garde Routine, sans demander.",
+  garde: `Formate la date actuelle avec le format personnalisé EEEE. Si le texte « lundi mardi mercredi jeudi » contient ce jour, alors : formate la date actuelle avec le format personnalisé yyyy-MM-dd, puis lis le fichier routine.txt dans iCloud Drive, dossier Shortcuts, sans erreur si le fichier n'existe pas. Si le contenu du fichier contient la date du jour, ne fais rien. Sinon, affiche la notification « Routine d'abord », puis va à l'écran d'accueil. Les autres jours, ne fais rien.`
+};
 
-async function copierDescription() {
+async function copierDescription(bouton) {
+  const texte = DESCRIPTIONS[bouton.dataset.copier];
   try {
-    await navigator.clipboard.writeText(DESCRIPTION_GARDE);
-    $('copier').textContent = 'Copié';
-    setTimeout(() => { $('copier').textContent = 'Copier la description'; }, 2000);
+    await navigator.clipboard.writeText(texte);
+    bouton.textContent = 'Copié';
+    setTimeout(() => { bouton.textContent = 'Copier la description'; }, 2000);
   } catch {
-    prompt('Copie ce texte :', DESCRIPTION_GARDE);
+    prompt('Copie ce texte :', texte);
   }
+}
+
+
+/* ==================================================================
+   LE MODE GUIDÉ
+   Une tâche à la fois. Le chrono est gardé à part, pour survivre
+   si l'iPhone ferme l'app pendant ta douche.
+   ================================================================== */
+
+const CLE_CHRONO = 'routine-chrono';
+let chrono = null;   // { date, moment, debut, passees: [ids], fin }
+try { chrono = JSON.parse(localStorage.getItem(CLE_CHRONO)); } catch { /* tant pis pour le chrono */ }
+
+function garderChrono(nouveau) {
+  chrono = nouveau;
+  if (chrono) localStorage.setItem(CLE_CHRONO, JSON.stringify(chrono));
+  else localStorage.removeItem(CLE_CHRONO);
+}
+
+const chronoValable = () => Boolean(chrono) && chrono.date === dateDuJour();
+
+function lancerGuide() {
+  garderChrono({ date: ecran.date, moment: ecran.moment, debut: Date.now(), passees: [], fin: null });
+  aller('guide');
+}
+
+function quitterGuide() {
+  vueChoisie = chrono?.moment ?? null;
+  garderChrono(null);
+  aller('aujourdhui');
+}
+
+const tachesRestantes = () => jourDe(chrono.date)[chrono.moment].filter(t => !t.fait && !chrono.passees.includes(t.id));
+
+function avancerGuide(fait) {
+  const [tache] = tachesRestantes();
+  if (!tache) return;
+  if (fait) cocher(tache.id, true);
+  else { garderChrono({ ...chrono, passees: [...chrono.passees, tache.id] }); afficher(); }
+}
+
+function afficherGuide() {
+  if (!chronoValable()) return quitterGuide();   // la journée a changé
+  const taches = jourDe(chrono.date)[chrono.moment];
+  const [tache] = tachesRestantes();
+  const fini = !tache;
+  if (fini && !chrono.fin) garderChrono({ ...chrono, fin: Date.now() });
+
+  $('guide-actions').hidden = fini;
+  $('guide-fin').hidden = !fini;
+  $('guide-debloquer').hidden = chrono.moment !== 'matin' || !toutFait(taches);
+  ecrire('guide-compte', `${taches.filter(t => t.fait).length}/${taches.length}`);
+  if (fini) {
+    const passees = taches.filter(t => !t.fait).length;
+    ecrire('guide-nom', 'Terminé');
+    ecrire('guide-detail', passees ? `${passees} pour plus tard` : '');
+  } else {
+    const [nom, detail] = tache.nom.split(/ : (.+)/);
+    ecrire('guide-nom', nom);
+    ecrire('guide-detail', detail ?? '');
+  }
+  afficherChrono();
+}
+
+function afficherChrono() {
+  const s = Math.max(0, Math.floor(((chrono.fin ?? Date.now()) - chrono.debut) / 1000));
+  ecrire('guide-chrono', `${Math.floor(s / 60)}:${deux(s % 60)}`);
 }
 
 
@@ -643,6 +869,8 @@ function aller(nouvelle) {
   if (miseAJourPrete) return location.reload();
   page = nouvelle;
   document.querySelectorAll('[data-page]').forEach(p => { p.hidden = p.dataset.page !== page; });
+  document.querySelector('.onglets').hidden = page === 'guide';
+  if (page === 'guide') vueChoisie = chrono.moment;
   const onglet = page === 'blocage' ? 'reglages' : page;
   marquer('.onglets button', bouton => bouton.dataset.aller === onglet);
   moisVu = null;
@@ -672,7 +900,20 @@ $('fichier').addEventListener('change', async e => {
   if (fichier) await importer(fichier);
   e.target.value = '';   // pour pouvoir reprendre le même fichier
 });
-$('copier').addEventListener('click', copierDescription);
+document.querySelectorAll('[data-copier]').forEach(bouton => {
+  bouton.addEventListener('click', () => copierDescription(bouton));
+});
+
+$('ajouter-pause').addEventListener('click', ajouterPause);
+$('survie').addEventListener('click', basculerSurvie);
+$('pompes-oui').addEventListener('click', () => repondrePompes(true));
+$('pompes-non').addEventListener('click', () => repondrePompes(false));
+$('mot').addEventListener('input', e => noterBien(e.target.value));
+$('mot').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('lancer').addEventListener('click', lancerGuide);
+$('guide-fait').addEventListener('click', () => avancerGuide(true));
+$('guide-passer').addEventListener('click', () => avancerGuide(false));
+document.querySelectorAll('[data-quitter]').forEach(bouton => bouton.addEventListener('click', quitterGuide));
 
 document.querySelectorAll('[data-vue]').forEach(bouton => {
   bouton.addEventListener('click', () => { vueChoisie = bouton.dataset.vue; afficher(); });
@@ -686,6 +927,7 @@ document.querySelectorAll('[data-choix]').forEach(bouton => {
 let cacheeDepuis = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cacheeDepuis = Date.now(); return; }
+  if (page === 'guide') return afficher();
   vueChoisie = null;
   if (page !== 'blocage' && Date.now() - cacheeDepuis > 60000) aller('aujourdhui');
   else afficher();
@@ -694,12 +936,14 @@ document.addEventListener('visibilitychange', () => {
 // Et si elle reste ouverte, on suit l'horloge.
 let derniereMinute = '';
 function suivreHorloge() {
+  if (page === 'guide') afficherChrono();
   const minute = texteDate(maintenant()) + texteHeure(maintenant());
   if (minute === derniereMinute) return;
   derniereMinute = minute;
   afficher();
 }
-aller('aujourdhui');
+if (!chronoValable()) garderChrono(null);
+aller(chrono && !chrono.fin ? 'guide' : 'aujourdhui');
 suivreHorloge();
 setInterval(suivreHorloge, 1000);
 
